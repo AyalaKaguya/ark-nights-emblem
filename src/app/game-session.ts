@@ -643,7 +643,7 @@ export class GameSession {
 				hp: u.hp,
 				sp: u.sp,
 				equipmentIds: [...(this.partyEquipment[u.id] ?? u.equipmentIds)],
-				inventory: { ...(this.partyInventory[u.id] ?? u.inventory) },
+				inventory: { ...u.inventory },
 			};
 		});
 		return {
