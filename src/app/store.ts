@@ -21,7 +21,8 @@ export interface GameUIState {
 	active: Unit | null;
 	selected: string;
 	selectedSkillId: string | null;
-	intent: 'move' | 'attack' | 'skill';
+	selectedItemId: string | null;
+	intent: 'move' | 'attack' | 'skill' | 'item';
 	cleared: boolean;
 	partyChained: boolean;
 	enemyAlertCount: number;
@@ -53,6 +54,7 @@ export class GameStore {
 			active: null,
 			selected: 'amiya',
 			selectedSkillId: null,
+			selectedItemId: null,
 			intent: 'move',
 			cleared: false,
 			partyChained: true,

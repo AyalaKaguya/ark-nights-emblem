@@ -13,7 +13,7 @@ import { ActorRenderer, type ActorRole } from '../actors';
 import { WorldEnemyAI } from '../ai/exploration-ai';
 import { VisionConeOverlay } from '../ai/vision-cone-mesh';
 import { CameraController } from '../camera';
-import { getEquipmentDef, getOperatorDef, getSkillDef, PARTY_OPERATOR_IDS } from '../data/catalog';
+import { getEquipmentDef, getItemDef, getOperatorDef, getSkillDef, PARTY_OPERATOR_IDS } from '../data/catalog';
 import { HOTEL_LEVEL } from '../data/levels/hotel';
 import type { EquipmentSlot, GraphicsSettings, Point, QualityPreset } from '../data/types';
 import { createGameFlow } from '../flow';
@@ -76,7 +76,8 @@ export class GameSession {
 	private checkpoint: BattleState | null = null;
 	private selected = 'amiya';
 	private selectedSkillId: string | null = null;
-	private intent: 'move' | 'attack' | 'skill' = 'move';
+	private selectedItemId: string | null = null;
+	private intent: 'move' | 'attack' | 'skill' | 'item' = 'move';
 	private cleared = false;
 	private enemyAlertCount = 0;
 	private help = false;
@@ -186,6 +187,7 @@ export class GameSession {
 			active: this.active(),
 			selected: this.selected,
 			selectedSkillId: this.selectedSkillId,
+			selectedItemId: this.selectedItemId,
 			intent: this.intent,
 			cleared: this.cleared,
 			partyChained: this.exploration?.partyChained ?? true,
@@ -347,6 +349,7 @@ export class GameSession {
 		this.selected = 'amiya';
 		this.intent = 'move';
 		this.selectedSkillId = null;
+		this.selectedItemId = null;
 		this.hotbarTab = 'common';
 		this.flow.send({ type: 'FORMATION_READY' });
 		this.cameraControl.setMode('battle');
@@ -368,6 +371,7 @@ export class GameSession {
 		this.selected = 'amiya';
 		this.intent = 'move';
 		this.selectedSkillId = null;
+		this.selectedItemId = null;
 		this.hotbarTab = 'common';
 		this.flow.send({ type: 'TITLE' });
 		this.flow.send({ type: 'START' });
@@ -412,6 +416,10 @@ export class GameSession {
 	selectUnit = (id: string): void => {
 		if (this.isBattle()) {
 			const active = this.active();
+			if (this.intent === 'item' && this.mode() === 'battle' && active?.team === 'party' && this.selectedItemId) {
+				void this.battleCtrl.execute({ type: 'item', unitId: active.id, itemId: this.selectedItemId, targetId: id });
+				return;
+			}
 			if (this.intent === 'skill' && active?.team === 'party') {
 				const skillId = this.selectedSkillId ?? active.skillIds[0];
 				const skill = skillId ? getSkillDef(skillId) : undefined;
@@ -530,6 +538,7 @@ export class GameSession {
 			this.world.setDoorOpen(true);
 			this.selected = 'amiya';
 			this.selectedSkillId = null;
+			this.selectedItemId = null;
 			this.exploration.setChained(true);
 			this.exploration.followTrail.length = 0;
 			const fresh = this.buildExplorationParty();
@@ -573,6 +582,7 @@ export class GameSession {
 		if (name === 'move' || name === 'attack') {
 			this.intent = name;
 			this.selectedSkillId = null;
+			this.selectedItemId = null;
 			this.renderUI();
 			return;
 		}
@@ -582,6 +592,7 @@ export class GameSession {
 			if (!skill) return;
 			this.intent = 'skill';
 			this.selectedSkillId = skill.id;
+			this.selectedItemId = null;
 			if (skill.targetMode === 'self' || skill.targetMode === 'self_aoe') {
 				void this.battleCtrl.execute({ type: 'skill', unitId: actor.id, skillId: skill.id });
 				return;
@@ -591,7 +602,22 @@ export class GameSession {
 		}
 		if (name.startsWith('item:')) {
 			const itemId = name.slice(5);
-			void this.battleCtrl.execute({ type: 'item', unitId: actor.id, itemId, targetId: actor.id });
+			const item = getItemDef(itemId);
+			if (!item) return;
+			if (item.targetMode === 'self') {
+				this.intent = 'move';
+				this.selectedItemId = null;
+				this.selectedSkillId = null;
+				this.clearPreview();
+				this.renderUI();
+				void this.battleCtrl.execute({ type: 'item', unitId: actor.id, itemId, targetId: actor.id });
+			} else {
+				this.intent = 'item';
+				this.selectedItemId = itemId;
+				this.selectedSkillId = null;
+				this.clearPreview();
+				this.renderUI();
+			}
 			return;
 		}
 		if (['dash', 'disengage', 'rally', 'endTurn'].includes(name)) {
@@ -770,6 +796,7 @@ export class GameSession {
 			if (!this.help && this.mode() === 'battle' && this.active()?.team === 'enemy') void this.battleCtrl.runEnemyTurns();
 			this.intent = 'move';
 			this.selectedSkillId = null;
+			this.selectedItemId = null;
 			this.clearPreview();
 			this.renderUI();
 			return;
@@ -808,6 +835,11 @@ export class GameSession {
 	private pointerCommand(point: Point, targetId?: string): Command | null {
 		const a = this.active();
 		if (!a || a.team !== 'party') return null;
+		if (this.intent === 'item') {
+			return targetId && this.selectedItemId
+				? { type: 'item', unitId: a.id, itemId: this.selectedItemId, targetId }
+				: null;
+		}
 		if (targetId) {
 			return this.intent === 'skill'
 				? { type: 'skill', unitId: a.id, skillId: this.selectedSkillId ?? a.skillIds[0], targetId }
@@ -992,7 +1024,7 @@ export class GameSession {
 				getActionSpeed: () => this.actionSpeed,
 				sendFlow: e => this.flow.send(e as { type: 'PLAY' }),
 				setSelected: id => { this.selected = id; },
-				setIntent: (intent, skillId = null) => { this.intent = intent; this.selectedSkillId = skillId; },
+				setIntent: (intent, skillId = null) => { this.intent = intent; this.selectedSkillId = skillId; this.selectedItemId = null; },
 				showPath: this.showPath,
 				clearPreview: this.clearPreview,
 				notify: this.notify,

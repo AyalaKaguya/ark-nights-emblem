@@ -159,7 +159,7 @@ export function Hotbar({ state, onAction, onTab }: HotbarProps) {
 								<button
 									key={itemId}
 									type="button"
-									class="action-slot restorative"
+									class={`action-slot restorative ${state.intent === 'item' && state.selectedItemId === itemId ? 'is-selected' : ''}`}
 									data-action={`item:${itemId}`}
 									aria-label={`${def.name} x${count}`}
 									disabled={!(usable && actor.budget.bonus >= def.bonusCost)}
