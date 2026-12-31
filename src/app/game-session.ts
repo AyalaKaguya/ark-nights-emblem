@@ -360,6 +360,7 @@ export class GameSession {
 
 	private resetEncounter(): void {
 		if (!this.checkpoint) return;
+		this.playEpoch++;
 		this.stopMovements();
 		this.visionCones.setVisible(false);
 		this.battle = structuredClone(this.checkpoint);
