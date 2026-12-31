@@ -26,6 +26,7 @@ import {
 	type BattleRules,
 	type BattleState,
 	type Command,
+	type PartyOverride,
 	type Unit,
 } from '../rules';
 import { effectiveMaxHp, equipInSlot, unequipSlot } from '../rules/effects';
@@ -88,6 +89,7 @@ export class GameSession {
 	private playEpoch = 0;
 	private partyEquipment: Record<string, string[]> = { amiya: [], hoshiguma: [], ansel: [] };
 	private partyInventory: Record<string, Record<string, number>> = {};
+	private partyVitals: Record<string, { hp: number; sp: number }> = {};
 	private graphics: GraphicsSettings;
 	private saveMessage = '';
 
@@ -128,15 +130,20 @@ export class GameSession {
 		this.invalidTimer = setTimeout(() => this.canvas.classList.remove('invalid-action'), 300);
 	};
 
-	private buildExplorationParty(): Unit[] {
-		const overrides: Record<string, { equipmentIds: string[]; inventory?: Record<string, number> }> = {};
+	private partyOverrides(): Record<string, PartyOverride> {
+		const overrides: Record<string, PartyOverride> = {};
 		for (const id of this.partyIds) {
 			overrides[id] = {
+				...this.partyVitals[id],
 				equipmentIds: [...(this.partyEquipment[id] ?? [])],
 				inventory: this.partyInventory[id] ? { ...this.partyInventory[id] } : undefined,
 			};
 		}
-		return createBattle(this.level.partySpawns, { partyOverrides: overrides }).units.filter(u => u.team === 'party');
+		return overrides;
+	}
+
+	private buildExplorationParty(): Unit[] {
+		return createBattle(this.level.partySpawns, { partyOverrides: this.partyOverrides() }).units.filter(u => u.team === 'party');
 	}
 
 	private focusPoint = (): Point => {
@@ -327,16 +334,9 @@ export class GameSession {
 		}
 		if (epoch !== this.playEpoch) return;
 
-		const overrides: Record<string, { equipmentIds: string[]; inventory?: Record<string, number> }> = {};
-		for (const id of this.partyIds) {
-			overrides[id] = {
-				equipmentIds: [...(this.partyEquipment[id] ?? [])],
-				inventory: this.partyInventory[id] ? { ...this.partyInventory[id] } : undefined,
-			};
-		}
 		this.battle = createBattle(
 			this.partyIds.map(id => this.actors.getPosition(id)),
-			{ partyOverrides: overrides, enemyPositions: liveEnemyPositions },
+			{ partyOverrides: this.partyOverrides(), enemyPositions: liveEnemyPositions },
 		);
 		this.checkpoint = structuredClone(this.battle);
 		this.battleCtrl.resetBlackboard();
@@ -397,6 +397,7 @@ export class GameSession {
 			if (this.world.navigation.isWalkable(here) && this.battle!.units.find(u => u.id === id)!.hp > 0) return here;
 			return { x: this.level.continueFallbackBase.x + i * 1.5, z: this.level.continueFallbackBase.z };
 		});
+		this.partyVitals = {};
 		const rested = this.buildExplorationParty();
 		this.battle = null;
 		this.partyIds.forEach((id, i) => {
@@ -535,6 +536,7 @@ export class GameSession {
 			this.checkpoint = null;
 			this.battleCtrl.resetBlackboard();
 			this.cleared = false;
+			this.partyVitals = {};
 			this.world.setDoorOpen(true);
 			this.selected = 'amiya';
 			this.selectedSkillId = null;
@@ -631,7 +633,10 @@ export class GameSession {
 		if (!eq) return;
 		this.partyEquipment[unitId] = equipInSlot(this.partyEquipment[unitId] ?? [], eq);
 		const fresh = this.buildExplorationParty().find(u => u.id === unitId);
-		if (fresh) this.actors.setHp(unitId, fresh.hp, effectiveMaxHp(fresh));
+		if (fresh) {
+			if (this.partyVitals[unitId]) this.partyVitals[unitId] = { hp: fresh.hp, sp: fresh.sp };
+			this.actors.setHp(unitId, fresh.hp, effectiveMaxHp(fresh));
+		}
 		this.renderUI();
 	};
 
@@ -639,7 +644,10 @@ export class GameSession {
 		if (this.isBattle()) return;
 		this.partyEquipment[unitId] = unequipSlot(this.partyEquipment[unitId] ?? [], slot);
 		const fresh = this.buildExplorationParty().find(u => u.id === unitId);
-		if (fresh) this.actors.setHp(unitId, fresh.hp, effectiveMaxHp(fresh));
+		if (fresh) {
+			if (this.partyVitals[unitId]) this.partyVitals[unitId] = { hp: fresh.hp, sp: fresh.sp };
+			this.actors.setHp(unitId, fresh.hp, effectiveMaxHp(fresh));
+		}
 		this.renderUI();
 	};
 
@@ -737,11 +745,16 @@ export class GameSession {
 		this.exploration.setChained(data.flags.partyChained);
 		this.world.setDoorOpen(true);
 		this.selected = this.partyIds.includes(data.selectedUnitId as (typeof PARTY_OPERATOR_IDS)[number]) ? data.selectedUnitId : 'amiya';
+		this.partyVitals = {};
 		for (const loadout of data.partyLoadouts) {
 			this.partyEquipment[loadout.id] = [...loadout.equipmentIds];
 			this.partyInventory[loadout.id] = { ...loadout.inventory };
+			this.partyVitals[loadout.id] = { hp: loadout.hp, sp: loadout.sp };
 		}
 		const rebuilt = this.buildExplorationParty();
+		for (const u of rebuilt) {
+			if (this.partyVitals[u.id]) this.partyVitals[u.id] = { hp: u.hp, sp: u.sp };
+		}
 		for (const id of this.partyIds) {
 			const pos = data.partyPositions[id] ?? this.level.partySpawns[this.partyIds.indexOf(id)];
 			this.actors.setPosition(id, pos);
