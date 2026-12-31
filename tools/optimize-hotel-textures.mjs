@@ -77,10 +77,8 @@ function pngHasHiddenRgbAtZeroAlpha(buf) {
 			}
 		}
 		row.copy(prev);
-		if (y % 16 === 0) {
-			for (let x = 0; x < stride; x += 4) {
-				if (row[x + 3] === 0 && (row[x] | row[x + 1] | row[x + 2]) !== 0) return true;
-			}
+		for (let x = 0; x < stride; x += 4) {
+			if (row[x + 3] === 0 && (row[x] | row[x + 1] | row[x + 2]) !== 0) return true;
 		}
 	}
 	return false;
