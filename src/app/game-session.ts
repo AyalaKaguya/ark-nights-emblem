@@ -834,7 +834,7 @@ export class GameSession {
 			return;
 		}
 		if (e.key === '?' || lower === 'h') this.action('help');
-		if (['1', '2', '3'].includes(e.key)) this.selectUnit(this.partyIds[Number(e.key) - 1]);
+		if (this.mode() !== 'loading' && this.mode() !== 'error' && ['1', '2', '3'].includes(e.key)) this.selectUnit(this.partyIds[Number(e.key) - 1]);
 		if (e.key === ' ' && this.mode() === 'battle' && this.active()?.team === 'party') {
 			e.preventDefault();
 			this.action('endTurn');
