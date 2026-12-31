@@ -43,9 +43,7 @@ export function SaveModal({ slots, message, onSave, onLoad, onDelete, onExport, 
 					<button type="button" class="chip-btn" onClick={() => setJsonText(onExport())}>导出 JSON</button>
 					<button type="button" class="chip-btn" disabled={!jsonText.trim()} onClick={() => onImport(jsonText)}>导入 JSON</button>
 				</div>
-				{jsonText && (
-					<textarea class="save-textarea" value={jsonText} onInput={e => setJsonText((e.target as HTMLTextAreaElement).value)} rows={4} />
-				)}
+				<textarea class="save-textarea" value={jsonText} onInput={e => setJsonText((e.target as HTMLTextAreaElement).value)} rows={4} />
 				{message && <div class="save-feedback">{message}</div>}
 			</section>
 		</div>
