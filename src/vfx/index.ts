@@ -180,8 +180,8 @@ export class VfxManager {
 	}
 
 	spawnSlash(from: Point, to: Point, colorHex = '#ffd69a'): void {
-		const midX = (from.x + to.x) * 0.55;
-		const midZ = (from.z + to.z) * 0.55;
+		const midX = (from.x + to.x) * 0.5;
+		const midZ = (from.z + to.z) * 0.5;
 		const y = this.heightAt(to) + 0.55;
 		const mesh = CreatePlane('vfx-slash', { size: 1.55 }, this.scene);
 		const mat = this.makeAdditiveMaterial('vfx-slash-mat', this.slashTex, colorHex, 1.6);
