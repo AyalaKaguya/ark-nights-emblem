@@ -188,7 +188,11 @@ export class BattleController {
 				if (!battle || active?.team !== 'enemy') break;
 				const speed = this.ctx.getActionSpeed();
 				await new Promise(resolve => setTimeout(resolve, speed === 99 ? 0 : 300 / speed));
-				if (this.ctx.isPaused() || this.ctx.getMode() !== 'battle') break;
+				if (this.ctx.getMode() !== 'battle') break;
+				if (this.ctx.isPaused()) {
+					safety--;
+					continue;
+				}
 				const currentBattle = this.ctx.getBattle();
 				if (!currentBattle) break;
 				const planned = planUnitTurn(currentBattle, this.ctx.rules(), this.blackboard);
