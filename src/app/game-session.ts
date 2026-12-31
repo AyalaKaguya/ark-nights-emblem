@@ -369,11 +369,10 @@ export class GameSession {
 		this.intent = 'move';
 		this.selectedSkillId = null;
 		this.hotbarTab = 'common';
-		if (this.mode() === 'defeat') this.flow.send({ type: 'RETRY' });
-		else {
-			this.flow.send({ type: 'ENCOUNTER' });
-			this.flow.send({ type: 'FORMATION_READY' });
-		}
+		this.flow.send({ type: 'TITLE' });
+		this.flow.send({ type: 'START' });
+		this.flow.send({ type: 'ENCOUNTER' });
+		this.flow.send({ type: 'FORMATION_READY' });
 		this.battleCtrl.syncActors();
 		for (const who of this.partyIds) this.actors.setSelected(who, who === this.selected);
 		this.renderUI();
