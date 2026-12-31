@@ -430,15 +430,15 @@ export function planUnitTurn(
 	} else if (actor.budget.movement >= 1.5) {
 		// Action already spent: melee stays engaged; ranged repositions only if gain exceeds threshold
 		const engagedNow = !isRanged && state.units.some(e => e.hp > 0 && e.team !== actor.team && distance(actor.position, e.position) <= AI_OPPORTUNITY_RANGE + 0.05);
-		if (!engagedNow && isRanged) {
-			const postMoves = sampleTacticalPositions(state, actor, rules, profile, context, 'post_attack', 4);
+		if (!engagedNow) {
+			const postMoves = sampleTacticalPositions(state, actor, rules, profile, context, isRanged ? 'post_attack' : 'approach', 4);
 			for (const pm of postMoves) {
 				if (pm.cost < 0.8) continue;
 				const moveCmd: Command = { type: 'move', unitId: actor.id, to: pm.to };
 				const sim = simulateSequence(state, rules, [moveCmd]);
 				if (!sim.ok) continue;
 				const evalRes = evaluatePlanOutcome(state, sim.endState, sim.events, actor.id, profile, context, rules, [moveCmd]);
-				if (evalRes.totalScore >= baselinePlan.totalScore + profile.postAttackRepositionThreshold) {
+				if (evalRes.totalScore > baselinePlan.totalScore && (!isRanged || evalRes.totalScore >= baselinePlan.totalScore + profile.postAttackRepositionThreshold)) {
 					plans.push({
 						key: sequenceKey([moveCmd]),
 						sequence: [moveCmd],
