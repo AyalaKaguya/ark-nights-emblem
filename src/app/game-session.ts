@@ -769,7 +769,7 @@ export class GameSession {
 		else this.spawnWorldEnemies();
 		this.updateGraphics(data.graphics);
 		this.help = false;
-		if (this.mode() === 'title' || this.mode() === 'defeat' || this.mode() === 'victory' || this.mode() === 'battle' || this.mode() === 'presenting') {
+		if (this.mode() === 'title' || this.mode() === 'defeat' || this.mode() === 'victory' || this.mode() === 'battle' || this.mode() === 'presenting' || this.mode() === 'forming') {
 			this.flow.send({ type: 'TITLE' });
 			this.flow.send({ type: 'START' });
 		}
